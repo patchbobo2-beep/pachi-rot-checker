@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>パチンコ回転数チェッカー</title>
   <style>
-    :root { --bg:#0b0c10; --card:#151821; --text:#e9edf1; --muted:#9aa4ad; --accent:#46d369; --danger:#ff4d4d; }
+    :root { --bg:#0b0c10; --card:#151821; --text:#e9edf1; --muted:#9aa4ad; --accent:#46d369; --danger:#ff4d4d; --warn:#ffd24a; }
     * { box-sizing: border-box; }
     body {
       margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
@@ -22,8 +22,9 @@
       padding: 12px 14px;
       max-width: 520px; margin: 0 auto;
       gap: 10px;
+      flex-wrap: wrap;
     }
-    .title { font-weight: 800; letter-spacing: .02em; }
+    .title { font-weight: 900; letter-spacing: .02em; }
     .avgBox {
       display:flex; align-items:baseline; gap:8px;
       padding: 8px 10px; border-radius: 12px;
@@ -33,6 +34,7 @@
     }
     .avgLabel { font-size: 12px; color: var(--muted); }
     .avgValue { font-size: 18px; font-weight: 900; color: var(--accent); }
+
     main { max-width: 520px; margin: 0 auto; padding: 14px; }
     .card {
       background: var(--card);
@@ -56,11 +58,12 @@
     input:focus { border-color: rgba(70,211,105,0.55); box-shadow: 0 0 0 3px rgba(70,211,105,0.10); }
     .row { display:flex; gap: 10px; align-items: stretch; }
     .row > div { flex: 1; }
+
     button {
       -webkit-tap-highlight-color: transparent;
       border: 0; border-radius: 12px;
       padding: 12px 12px;
-      font-size: 15px; font-weight: 800;
+      font-size: 15px; font-weight: 900;
       color: #06210f;
       background: var(--accent);
       cursor:pointer;
@@ -69,13 +72,19 @@
       background: rgba(255,255,255,0.08);
       color: var(--text);
       border: 1px solid rgba(255,255,255,0.10);
-      font-weight: 700;
+      font-weight: 800;
     }
     button.danger {
       background: rgba(255,77,77,0.14);
       color: #ffd6d6;
       border: 1px solid rgba(255,77,77,0.35);
     }
+    button.hit {
+      background: rgba(255,210,74,0.18);
+      color: #ffe9a8;
+      border: 1px solid rgba(255,210,74,0.35);
+    }
+
     .hint { margin-top: 10px; color: var(--muted); font-size: 12px; line-height: 1.5; }
 
     .sectionTitle {
@@ -97,6 +106,7 @@
       border-bottom: 1px solid rgba(255,255,255,0.08);
       background: rgba(255,255,255,0.03);
       user-select: none;
+      gap: 10px;
     }
     .listHeader .tapHint { font-size: 12px; color: var(--muted); }
     .listHeader button {
@@ -107,8 +117,8 @@
       color: var(--accent);
       border: 1px solid rgba(70,211,105,0.28);
       font-weight: 900;
+      border: 1px solid rgba(70,211,105,0.28);
     }
-
     .list { display:flex; flex-direction:column; gap: 8px; padding: 10px; }
 
     .item {
@@ -131,6 +141,14 @@
       border: 1px solid rgba(255,255,255,0.10);
       font-weight: 800;
     }
+
+    .hitRow {
+      background: rgba(255,210,74,0.10);
+      border: 1px solid rgba(255,210,74,0.25);
+    }
+    .hitTitle { font-weight: 900; color: #ffe9a8; }
+    .hitSummary { font-size: 13px; margin-top: 4px; color: #ffd24a; font-weight: 900; }
+    .small { font-size: 12px; color: var(--muted); }
 
     /* 自動反映トグル */
     .toggle {
@@ -218,26 +236,48 @@
         </div>
 
         <div class="row">
+          <button class="hit" id="hitOpen" type="button">🎯 当たり</button>
           <button class="secondary" id="undo" type="button">直前を取り消し</button>
-          <button class="danger" id="clear" type="button">全削除</button>
+        </div>
+
+        <!-- 当たり入力（開閉） -->
+        <div class="grid" id="hitBox" style="display:none; margin-top:6px;">
+          <div class="row">
+            <div>
+              <label for="hitRot">当たり時の現在回転数（総回転）</label>
+              <input id="hitRot" inputmode="numeric" pattern="[0-9]*" placeholder="例：1578" />
+            </div>
+            <div>
+              <label for="hitYen">この区間の追加投資額（円）</label>
+              <input id="hitYen" inputmode="numeric" pattern="[0-9]*" placeholder="例：200 / 800 / 0" />
+            </div>
+          </div>
+          <div class="row">
+            <button class="hit" id="hitSave" type="button">当たりを記録して区間を締める</button>
+            <button class="danger" id="clear" type="button">全削除</button>
+          </div>
+          <div class="hint">
+            ・ここでの「追加投資額」は、最後の1000円記録から当たりまでの端数（200円/800円など）を入れる想定です（0でもOK）。<br/>
+            ・区間平均は <strong>（区間回転）÷（区間投資/1000）</strong> で計算します。
+          </div>
         </div>
 
         <div class="hint">
-          ・「現在」と「1000円後」を入れて<strong>追加</strong> → <strong>差分</strong>が下に並びます。<br/>
-          ・<strong>自動反映ON</strong>なら、追加後に「1000円後」が次の「現在」へ自動セット。<br/>
-          ・下のリストは<strong>上部をタップ</strong>でも<strong>まとめてコピー</strong>できます。
+          ・通常は「現在」「1000円後」を入れて<strong>追加</strong>。<br/>
+          ・当たりが来たら「🎯当たり」を開いて、<strong>当たり時回転数</strong>と<strong>端数投資</strong>を入れて保存。<br/>
+          ・保存後、次の区間は当たり時回転数から自動スタートします。
         </div>
       </div>
     </div>
 
     <div class="sectionTitle">
-      <span>記録（回転/1000円）</span>
+      <span>記録</span>
       <span class="muted" id="count">0件</span>
     </div>
 
     <div class="listWrap" id="listWrap">
-      <div class="listHeader" id="listHeader" title="タップで全件コピー">
-        <div class="tapHint">ここをタップで全件コピー</div>
+      <div class="listHeader" id="listHeader" title="タップで全件コピー（回転数のみ）">
+        <div class="tapHint">ここをタップで全件コピー（回転数のみ）</div>
         <button type="button" id="copyAll2">全件コピー</button>
       </div>
       <div class="list" id="list"></div>
@@ -262,17 +302,29 @@
     const toastEl = $("toast");
 
     const listHeader = $("listHeader");
-    const listWrap = $("listWrap");
 
     const autoBox = $("autoBox");
     const autoSwitch = $("autoSwitch");
 
-    const STORAGE_KEY = "pachi_rpm_records_v3";
-    const AUTO_KEY = "pachi_rpm_auto_apply_v3";
+    const hitOpenBtn = $("hitOpen");
+    const hitBox = $("hitBox");
+    const hitRotEl = $("hitRot");
+    const hitYenEl = $("hitYen");
+    const hitSaveBtn = $("hitSave");
 
-    /** @type {{value:number, ts:number, start:number, end:number}[]} */
-    let records = [];
+    const STORAGE_KEY = "pachi_tool_entries_v1";
+    const AUTO_KEY = "pachi_tool_auto_apply_v1";
+    const SEG_KEY = "pachi_tool_segment_state_v1";
+
+    // entries: {kind:'spin', value, ts, start, end} or {kind:'hit', ts, rot, investYen, segSpins, segAvg}
+    /** @type {Array<any>} */
+    let entries = [];
     let autoApply = true;
+
+    // 区間管理（直近の当たり（または開始）からの区間）
+    // segStartRot: 区間開始の総回転
+    // segStartSpinCount: 区間開始時点の spin 件数（この後の1000円分を数える）
+    let segState = { segStartRot: null, segStartSpinCount: 0 };
 
     function showToast(msg) {
       toastEl.textContent = msg;
@@ -284,22 +336,27 @@
     function load() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) records = JSON.parse(raw) || [];
-      } catch (_) {
-        records = [];
-      }
+        if (raw) entries = JSON.parse(raw) || [];
+      } catch (_) { entries = []; }
+
       try {
         const a = localStorage.getItem(AUTO_KEY);
         if (a !== null) autoApply = (a === "1");
-      } catch (_) {
-        autoApply = true;
-      }
+      } catch (_) { autoApply = true; }
+
+      try {
+        const s = localStorage.getItem(SEG_KEY);
+        if (s) segState = JSON.parse(s) || segState;
+      } catch (_) {}
+
       updateAutoUI();
+      // 初回起動で区間開始が未設定なら、start欄から拾えるようにする
     }
 
     function save() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
       localStorage.setItem(AUTO_KEY, autoApply ? "1" : "0");
+      localStorage.setItem(SEG_KEY, JSON.stringify(segState));
     }
 
     function sanitizeInt(str) {
@@ -309,32 +366,42 @@
       return Number.parseInt(s, 10);
     }
 
-    function calcAvg() {
-      if (!records.length) return null;
-      const sum = records.reduce((a, r) => a + r.value, 0);
-      return sum / records.length;
+    function updateAutoUI() {
+      autoSwitch.classList.toggle("on", autoApply);
+    }
+
+    function getSpinEntries() {
+      return entries.filter(e => e.kind === "spin");
+    }
+
+    function calcAvgSpinPer1k() {
+      const spins = getSpinEntries();
+      if (!spins.length) return null;
+      const sum = spins.reduce((a, r) => a + r.value, 0);
+      return sum / spins.length;
     }
 
     function formatAvg(v) {
       return v.toFixed(1);
     }
 
-    function updateAutoUI() {
-      autoSwitch.classList.toggle("on", autoApply);
+    function getAllSpinText() {
+      // まとめてコピーは「回転数（差分）だけ」
+      return getSpinEntries().map(r => r.value).join("\n");
     }
 
-    function getAllText() {
-      // ★まとめてコピー用：縦に並べる
-      return records.map(r => r.value).join("\n");
+    function yenToK(yen) {
+      return (yen / 1000);
     }
 
     function render() {
-      const avg = calcAvg();
+      const avg = calcAvgSpinPer1k();
       avgEl.textContent = avg === null ? "--" : formatAvg(avg);
-      countEl.textContent = `${records.length}件`;
+
+      countEl.textContent = `${entries.length}件`;
 
       listEl.innerHTML = "";
-      if (!records.length) {
+      if (!entries.length) {
         const empty = document.createElement("div");
         empty.className = "item";
         empty.innerHTML = `<div class="left"><div class="val muted">まだ記録がありません</div><div class="meta">入力して追加してください</div></div>`;
@@ -342,28 +409,43 @@
         return;
       }
 
-      records.forEach((r, idx) => {
+      entries.forEach((e, idx) => {
         const item = document.createElement("div");
         item.className = "item";
 
-        const d = new Date(r.ts);
+        const d = new Date(e.ts);
         const meta = `${idx + 1}件目 ・ ${d.toLocaleString("ja-JP", { month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit" })}`;
 
-        item.innerHTML = `
-          <div class="left">
-            <div class="val">${r.value}</div>
-            <div class="meta">${meta}</div>
-          </div>
-          <button class="copyBtn" type="button">1行</button>
-        `;
-
-        const btn = item.querySelector("button.copyBtn");
-
-        // 1行コピー（残す）
-        btn.addEventListener("click", async (e) => {
-          e.stopPropagation();
-          await copyText(String(r.value));
-        });
+        if (e.kind === "spin") {
+          item.innerHTML = `
+            <div class="left">
+              <div class="val">${e.value}</div>
+              <div class="meta">${meta}</div>
+            </div>
+            <button class="copyBtn" type="button">1行</button>
+          `;
+          const btn = item.querySelector("button.copyBtn");
+          btn.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            await copyText(String(e.value));
+          });
+        } else if (e.kind === "hit") {
+          item.classList.add("hitRow");
+          item.innerHTML = `
+            <div class="left">
+              <div class="hitTitle">🎯 当たり（区間まとめ）</div>
+              <div class="hitSummary">投資 ${e.investYen}円 / 合計 ${e.segSpins}回 / 区間平均 ${e.segAvg.toFixed(1)} 回/1k</div>
+              <div class="small">当たり時回転数: ${e.rot} / ${meta}</div>
+            </div>
+            <button class="copyBtn" type="button">行</button>
+          `;
+          const btn = item.querySelector("button.copyBtn");
+          btn.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            const line = `🎯 当たり：投資${e.investYen}円 合計${e.segSpins}回 平均${e.segAvg.toFixed(1)} 回/1k（当たり時${e.rot}）`;
+            await copyText(line);
+          });
+        }
 
         listEl.appendChild(item);
       });
@@ -372,7 +454,7 @@
     async function copyText(text) {
       try {
         await navigator.clipboard.writeText(text);
-        showToast(`コピーしました`);
+        showToast("コピーしました");
       } catch (e) {
         const ta = document.createElement("textarea");
         ta.value = text;
@@ -384,7 +466,21 @@
       }
     }
 
-    function addRecord() {
+    function ensureSegmentStartIfNeeded() {
+      // 区間開始回転数が未設定なら、start欄から拾う（最初の1回だけ）
+      if (Number.isFinite(segState.segStartRot)) return true;
+      const s = sanitizeInt(startEl.value);
+      if (!Number.isFinite(s)) {
+        showToast("まず「現在の回転数」を入れてください（区間開始が必要です）");
+        return false;
+      }
+      segState.segStartRot = s;
+      segState.segStartSpinCount = getSpinEntries().length;
+      save();
+      return true;
+    }
+
+    function addSpinRecord() {
       const start = sanitizeInt(startEl.value);
       const end = sanitizeInt(endEl.value);
 
@@ -392,19 +488,16 @@
         showToast("数値を入力してください");
         return;
       }
+      if (!ensureSegmentStartIfNeeded()) return;
 
       const diff = end - start;
-      if (!Number.isFinite(diff)) {
-        showToast("入力を確認してください");
-        return;
-      }
-
+      if (!Number.isFinite(diff)) { showToast("入力を確認してください"); return; }
       if (diff < 0) {
         const ok = confirm(`差分がマイナスです（${diff}）。このまま記録しますか？`);
         if (!ok) return;
       }
 
-      records.push({ value: diff, ts: Date.now(), start, end });
+      entries.push({ kind: "spin", value: diff, ts: Date.now(), start, end });
       save();
       render();
       showToast(`追加: ${diff}`);
@@ -416,35 +509,95 @@
       }
     }
 
-    function copyAll() {
-      if (!records.length) {
-        showToast("コピーするデータがありません");
+    function saveHitSummary() {
+      if (!ensureSegmentStartIfNeeded()) return;
+
+      const rot = sanitizeInt(hitRotEl.value);
+      const addYen = sanitizeInt(hitYenEl.value);
+      if (!Number.isFinite(rot)) { showToast("当たり時の回転数を入力してください"); return; }
+      if (!Number.isFinite(addYen) || addYen < 0) { showToast("追加投資額（円）を0以上で入力してください"); return; }
+
+      const segStartRot = segState.segStartRot;
+      const segSpins = rot - segStartRot;
+      if (!Number.isFinite(segSpins)) { showToast("入力を確認してください"); return; }
+      if (segSpins < 0) {
+        const ok = confirm(`区間回転がマイナスです（開始${segStartRot} → 当たり${rot}）。このまま記録しますか？`);
+        if (!ok) return;
+      }
+
+      // 区間の1000円投入回数 = 区間開始以降に追加された spin 件数
+      const spins = getSpinEntries();
+      const segSpinCountNow = spins.length;
+      const seg1kCount = Math.max(0, segSpinCountNow - (segState.segStartSpinCount || 0));
+      const investYen = seg1kCount * 1000 + addYen;
+
+      if (investYen <= 0) {
+        showToast("投資額が0円になっています（区間の1000円記録 or 端数投資を確認）");
         return;
       }
-      copyText(getAllText());
+
+      const segAvg = segSpins / (investYen / 1000);
+
+      entries.push({
+        kind: "hit",
+        ts: Date.now(),
+        rot,
+        investYen,
+        segSpins,
+        segAvg
+      });
+
+      // 次区間へ更新
+      segState.segStartRot = rot;
+      segState.segStartSpinCount = getSpinEntries().length; // 現時点のspin件数が次区間の起点
+
+      save();
+      render();
+      showToast("当たりを記録しました");
+
+      // ★当たり後は回転数リセット（次区間は0スタート）
+      startEl.value = "0";
+      endEl.value = "";
+      hitRotEl.value = "";
+      hitYenEl.value = "";
+
+      // 区間開始回転数も0に更新
+      segState.segStartRot = 0;
+      segState.segStartSpinCount = getSpinEntries().length;
+
+      save();
+      endEl.focus();
+
+    }
+
+    function copyAllSpins() {
+      const text = getAllSpinText();
+      if (!text) { showToast("コピーする回転数がありません"); return; }
+      copyText(text);
     }
 
     function clearAll() {
-      if (!records.length) return;
+      if (!entries.length) return;
       const ok = confirm("記録をすべて削除しますか？");
       if (!ok) return;
-      records = [];
+      entries = [];
+      segState = { segStartRot: null, segStartSpinCount: 0 };
       save();
       render();
       showToast("全削除しました");
     }
 
     function undoLast() {
-      if (!records.length) {
-        showToast("取り消す記録がありません");
-        return;
-      }
-      const last = records.pop();
+      if (!entries.length) { showToast("取り消す記録がありません"); return; }
+      const last = entries.pop();
+
+      // 直前が当たりだったら、区間開始を戻すのは難しいので「当たりを消した」だけにしておく
+      // （必要なら：当たりエントリに segStartRotBefore を保存して復元も可能）
       save();
       render();
       showToast("直前を取り消しました");
 
-      if (last) {
+      if (last && last.kind === "spin") {
         startEl.value = String(last.start);
         endEl.value = String(last.end);
         endEl.focus();
@@ -452,10 +605,10 @@
     }
 
     function onEnter(e) {
-      if (e.key === "Enter") addRecord();
+      if (e.key === "Enter") addSpinRecord();
     }
 
-    // 自動反映トグル
+    // イベント
     autoBox.addEventListener("click", () => {
       autoApply = !autoApply;
       updateAutoUI();
@@ -463,21 +616,30 @@
       showToast(`自動反映: ${autoApply ? "ON" : "OFF"}`);
     });
 
-    // ボタンでまとめてコピー
-    copyAllBtn.addEventListener("click", copyAll);
-    copyAllBtn2.addEventListener("click", copyAll);
-
-    // ★リスト上部をタップでも全件コピー（スマホ最適）
-    listHeader.addEventListener("click", (e) => {
-      // ボタン押下はボタン側で処理済みでOKだが、どっちでも同じ動きにする
-      copyAll();
-    });
-
-    addBtn.addEventListener("click", addRecord);
-    clearBtn.addEventListener("click", clearAll);
-    undoBtn.addEventListener("click", undoLast);
+    addBtn.addEventListener("click", addSpinRecord);
     startEl.addEventListener("keydown", onEnter);
     endEl.addEventListener("keydown", onEnter);
+
+    copyAllBtn.addEventListener("click", copyAllSpins);
+    copyAllBtn2.addEventListener("click", copyAllSpins);
+    listHeader.addEventListener("click", copyAllSpins);
+
+    clearBtn.addEventListener("click", clearAll);
+    undoBtn.addEventListener("click", undoLast);
+
+    hitOpenBtn.addEventListener("click", () => {
+      const isOpen = hitBox.style.display !== "none";
+      hitBox.style.display = isOpen ? "none" : "grid";
+      if (!isOpen) {
+        // 入力しやすいように当たり回転数に現在(start)を予め入れておく（任意）
+        const s = sanitizeInt(startEl.value);
+        if (Number.isFinite(s) && !hitRotEl.value) hitRotEl.value = String(s);
+        if (!hitYenEl.value) hitYenEl.value = "0";
+        hitRotEl.focus();
+      }
+    });
+
+    hitSaveBtn.addEventListener("click", saveHitSummary);
 
     load();
     render();
